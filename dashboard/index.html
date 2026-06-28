@@ -1,0 +1,897 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AI Code Review Agent Dashboard</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>
+/* Base Reset and Layout Architecture */
+body {
+  margin: 0;
+  height: 100vh;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  background: #0d1117;
+  font-family: 'Inter', sans-serif;
+  color: #e6edf3;
+}
+.main-grid {
+  display: grid;
+  grid-template-columns: 60fr 40fr;
+  gap: 0;
+  flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+.left-panel, .right-panel {
+  overflow-y: auto;
+  height: 100%;
+  box-sizing: border-box;
+  padding: 24px;
+}
+.right-panel {
+  background: #0d1117;
+  border-left: 1px solid #21262d;
+  display: flex;
+  flex-direction: column;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar { width: 6px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb { background: #21262d; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #30363d; }
+
+/* Header Bar */
+.header-bar {
+  height: 64px;
+  background: #010409;
+  border-bottom: 1px solid #21262d;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 24px;
+  flex-shrink: 0;
+}
+.header-left {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.logo-icon { color: #3fb950; font-family: 'JetBrains Mono', monospace; font-weight: bold; font-size: 1.2rem; }
+.logo-title { font-weight: 600; font-size: 1rem; }
+.separator { color: #21262d; }
+.logo-subtitle { color: #58a6ff; font-weight: 500; font-size: 0.9rem; }
+
+.header-center {
+  display: flex;
+  gap: 16px;
+}
+.stat-pill {
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 100px;
+  padding: 6px 16px;
+  font-size: 0.85rem;
+  font-family: 'JetBrains Mono', monospace;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.stat-pill span { font-family: 'Inter', sans-serif; color: #8b949e; }
+
+.header-right button {
+  background: #238636;
+  color: #fff;
+  border: 1px solid rgba(240, 246, 252, 0.1);
+  border-radius: 6px;
+  padding: 8px 16px;
+  font-family: 'Inter', sans-serif;
+  font-weight: 500;
+  cursor: pointer;
+  transition: transform 0.1s ease, background 0.2s;
+}
+.header-right button:hover { transform: translateY(-1px); background: #2ea043; }
+.header-right button:active { transform: translateY(0); }
+
+/* Footer Bar */
+.footer-bar {
+  height: 40px;
+  background: #010409;
+  border-top: 1px solid #21262d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  color: #484f58;
+  font-size: 0.75rem;
+}
+
+/* Typography & Colors */
+.text-mono { font-family: 'JetBrains Mono', monospace; }
+.text-dim { color: #484f58; }
+.text-secondary { color: #8b949e; }
+.text-green { color: #3fb950; }
+.text-orange { color: #f0883e; }
+.text-blue { color: #58a6ff; }
+.text-gold { color: #d29922; }
+.text-red { color: #f85149; }
+
+/* Animations */
+@keyframes heroPulse {
+  0%   { box-shadow: 0 0 0 0 rgba(63, 185, 80, 0.4); transform: scale(1); }
+  50%  { box-shadow: 0 0 0 12px rgba(63, 185, 80, 0); transform: scale(1.02); }
+  100% { box-shadow: 0 0 0 0 rgba(63, 185, 80, 0); transform: scale(1); }
+}
+@keyframes heroPulseBlue {
+  0%   { box-shadow: 0 0 0 0 rgba(88, 166, 255, 0.4); transform: scale(1); }
+  50%  { box-shadow: 0 0 0 12px rgba(88, 166, 255, 0); transform: scale(1.02); }
+  100% { box-shadow: 0 0 0 0 rgba(88, 166, 255, 0); transform: scale(1); }
+}
+.hero-card.pulse-active { animation: heroPulse 1.5s ease-in-out 3; }
+.hero-card.pulse-active-blue { animation: heroPulseBlue 1.5s ease-in-out 3; animation-delay: 0.3s; }
+
+@keyframes shimmer {
+  0% { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+.shimmer {
+  background: linear-gradient(90deg, #161b22 25%, #21262d 50%, #161b22 75%);
+  background-size: 200% 100%;
+  animation: shimmer 1.5s infinite;
+  border-radius: 4px;
+}
+@keyframes pulseGlow {
+  0% { box-shadow: 0 0 0 0 rgba(88,166,255, 0.7); }
+  50% { box-shadow: 0 0 0 4px rgba(88,166,255, 0.2), 0 0 20px rgba(88,166,255,0.4); }
+  100% { box-shadow: 0 0 0 2px #58a6ff, 0 0 10px rgba(88,166,255,0.2); }
+}
+.recalled-glow {
+  animation: pulseGlow 1.5s ease-out forwards;
+  border-color: #58a6ff !important;
+}
+
+/* Left Panel Elements */
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 24px;
+  border-bottom: 1px solid #21262d;
+  padding-bottom: 16px;
+  overflow-x: auto;
+}
+.step {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  opacity: 0.5;
+  transition: opacity 0.3s ease;
+  white-space: nowrap;
+}
+.step.active { opacity: 1; }
+.step.completed { opacity: 1; color: #8b949e; }
+.step-circle {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: #21262d;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.75rem;
+  font-weight: 600;
+  transition: all 0.3s ease;
+}
+.step.active .step-circle { background: #1f6feb; color: white; }
+.step.completed .step-circle { background: #238636; color: white; }
+.step-arrow { color: #30363d; }
+
+#pr-info-container {
+  min-height: 80px;
+  margin-bottom: 24px;
+  position: relative;
+}
+.pr-card {
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  padding: 16px;
+  transform: translateX(20px);
+  opacity: 0;
+  transition: all 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  position: absolute;
+  width: 100%;
+  box-sizing: border-box;
+}
+.pr-card.visible {
+  transform: translateX(0);
+  opacity: 1;
+  position: relative;
+}
+.pr-card-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 8px; }
+.pr-title { font-weight: 600; font-size: 1.1rem; margin: 0; }
+.pr-desc { color: #8b949e; font-size: 0.9rem; margin: 0; }
+.badge {
+  font-size: 0.7rem; font-weight: 600; padding: 2px 8px; border-radius: 12px; letter-spacing: 0.5px;
+}
+.badge-IMPROVEMENT { background: rgba(63,185,80,0.15); color: #3fb950; border: 1px solid rgba(63,185,80,0.4); }
+.badge-BUGFIX { background: rgba(248,81,73,0.15); color: #f85149; border: 1px solid rgba(248,81,73,0.4); }
+
+#chunk-feed {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.chunk-card {
+  background: #0d1117;
+  border: 1px solid #21262d;
+  border-radius: 8px;
+  overflow: hidden;
+  transform: translateY(20px);
+  opacity: 0;
+  transition: all 0.3s ease;
+}
+.chunk-card.visible { transform: translateY(0); opacity: 1; }
+.chunk-header {
+  background: #161b22;
+  padding: 8px 12px;
+  border-bottom: 1px solid #21262d;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.8rem;
+}
+.chunk-diff {
+  padding: 12px;
+  font-size: 0.8rem;
+  line-height: 1.4;
+  background: #0d1117;
+  overflow-x: auto;
+  white-space: pre;
+}
+.diff-add { color: #3fb950; background: rgba(63,185,80,0.1); display: inline-block; width: 100%; }
+.diff-sub { color: #f85149; background: rgba(248,81,73,0.1); display: inline-block; width: 100%; }
+.chunk-footer {
+  background: #161b22;
+  padding: 8px 12px;
+  border-top: 1px solid #21262d;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-size: 0.75rem;
+}
+.model-badge { display: flex; align-items: center; gap: 6px; font-weight: 500; }
+.model-LOW { color: #3fb950; }
+.model-HIGH { color: #f0883e; }
+
+.recall-alert {
+  background: #0d2137;
+  border-left: 4px solid #58a6ff;
+  border-radius: 0 4px 4px 0;
+  padding: 16px;
+  margin-bottom: 16px;
+  transform: translateY(10px);
+  opacity: 0;
+  transition: all 0.3s ease;
+}
+.recall-alert.visible { transform: translateY(0); opacity: 1; }
+.recall-title { color: #58a6ff; font-weight: 600; font-size: 0.9rem; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+.recall-list { margin: 0; padding-left: 20px; font-size: 0.85rem; color: #c9d1d9; }
+.recall-list li { margin-bottom: 4px; }
+
+.pr-complete-banner {
+  background: #0f2d1a;
+  border: 1px solid #3fb950;
+  border-radius: 6px;
+  padding: 12px;
+  text-align: center;
+  color: #3fb950;
+  font-weight: 500;
+  font-size: 0.9rem;
+  transform: scale(0.95);
+  opacity: 0;
+  transition: all 0.3s ease;
+  margin-bottom: 16px;
+}
+.pr-complete-banner.visible { transform: scale(1); opacity: 1; }
+
+#final-dashboard {
+  animation: fadeIn 0.5s ease;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+.hero-stats {
+  display: flex;
+  gap: 16px;
+  margin-bottom: 24px;
+}
+.hero-card {
+  flex: 1;
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  padding: 24px;
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+}
+.hero-val { font-size: 2.5rem; font-weight: 700; margin-bottom: 4px; }
+.hero-label { font-size: 0.9rem; color: #8b949e; }
+.routing-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.8rem;
+}
+.routing-table th { text-align: left; padding: 8px; border-bottom: 1px solid #30363d; color: #8b949e; font-weight: 500; }
+.routing-table td { padding: 12px 8px; border-bottom: 1px solid #21262d; }
+
+/* Right Panel Elements */
+.memory-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 16px;
+  flex-shrink: 0;
+}
+.memory-title { color: #58a6ff; font-weight: 600; margin: 0; display: flex; align-items: center; gap: 8px; }
+.memory-counter { background: rgba(88,166,255,0.1); color: #58a6ff; padding: 2px 8px; border-radius: 12px; font-size: 0.75rem; font-weight: 600; }
+.memory-progress {
+  height: 2px;
+  background: #21262d;
+  border-radius: 1px;
+  margin-bottom: 24px;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+.memory-progress-bar {
+  height: 100%;
+  background: #58a6ff;
+  width: 0%;
+  transition: width 0.4s ease;
+}
+
+#memory-cards-grid {
+  flex: 1;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding-bottom: 16px;
+  min-height: 0;
+}
+.empty-memory {
+  text-align: center;
+  color: #484f58;
+  font-size: 0.9rem;
+  margin-top: 40px;
+  font-style: italic;
+}
+.lesson-card {
+  background: #161b22;
+  border: 1px solid #30363d;
+  border-radius: 8px;
+  padding: 8px;
+  transform: scale(0.8);
+  opacity: 0;
+  transition: all 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+  position: relative;
+}
+.lesson-card.visible { transform: scale(1); opacity: 1; }
+.lesson-card:hover { transform: translateY(-2px); border-color: #484f58; }
+.lesson-tag {
+  display: inline-block;
+  background: rgba(240,136,62,0.1);
+  color: #f0883e;
+  font-size: 0.65rem;
+  font-family: 'JetBrains Mono', monospace;
+  padding: 2px 6px;
+  border-radius: 4px;
+  margin-bottom: 6px;
+}
+.lesson-body { font-size: 13px; line-height: 1.5; color: #c9d1d9; }
+.recalled-badge {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  background: #58a6ff;
+  color: #0d1117;
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 4px;
+  opacity: 0;
+  transform: scale(0.5);
+  transition: all 0.3s ease;
+}
+.lesson-card.recalled .recalled-badge { opacity: 1; transform: scale(1); }
+
+.memory-stats {
+  flex-shrink: 0;
+  border-top: 1px solid #21262d;
+  padding-top: 16px;
+  margin-top: 16px;
+  display: flex;
+  justify-content: space-between;
+  font-size: 0.75rem;
+  color: #8b949e;
+}
+</style>
+</head>
+<body>
+
+<header class="header-bar">
+    <div class="header-left">
+        <span class="logo-icon">&lt;/&gt;</span>
+        <span class="logo-title">AI Code Review Agent</span>
+        <span class="separator">|</span>
+        <span class="logo-subtitle">Hindsight &times; cascadeflow</span>
+    </div>
+    <div class="header-center">
+        <div class="stat-pill"><span>💰 Spent:</span> <span id="stat-cost">$0.000000</span></div>
+        <div class="stat-pill"><span>⚡ Routed:</span> <span id="stat-routed">0</span></div>
+        <div class="stat-pill"><span>🔺 Escalated:</span> <span id="stat-escalated">0</span></div>
+    </div>
+    <div class="header-right">
+        <button id="btn-action" onclick="startSimulation()">&#9654; Start Review</button>
+    </div>
+</header>
+
+<div class="main-grid">
+    <!-- LEFT PANEL: Simulation -->
+    <div class="left-panel" id="left-panel">
+        <div class="stepper" id="stepper">
+            <!-- Populated by JS -->
+        </div>
+        
+        <div id="idle-state-card" style="background: #161b22; border: 1px solid #21262d; border-radius: 12px; padding: 48px; margin: 40px auto; max-width: 600px; text-align: center;">
+            <div style="font-size: 64px; color: #30363d; margin-bottom: 24px;">▶</div>
+            <h2 style="color: #8b949e; font-size: 1.5rem; margin-top: 0; margin-bottom: 32px; font-weight: 600;">Ready to review 5 real PRs from psf/requests</h2>
+            <div style="text-align: left; margin: 0 auto 32px auto; max-width: 480px; display: flex; flex-direction: column; gap: 16px;">
+                <div><span style="font-weight: 600; color: #e6edf3;">⚡ cascadeflow routing</span> <span style="color: #8b949e; font-size: 0.9rem;">&mdash; Routes each diff chunk to the right model automatically</span></div>
+                <div><span style="font-weight: 600; color: #e6edf3;">🧠 Hindsight memory</span> <span style="color: #8b949e; font-size: 0.9rem;">&mdash; Lessons from PR #1 are recalled and applied by PR #5</span></div>
+            </div>
+            <div style="display: flex; gap: 16px; margin-bottom: 32px; justify-content: center;">
+                <div style="background: #0d1117; border: 1px solid #21262d; border-radius: 8px; padding: 16px; width: 180px;">
+                    <div style="color: #3fb950; font-size: 2rem; font-weight: 700; margin-bottom: 4px;">~5.4%</div>
+                    <div style="color: #8b949e; font-size: 0.8rem;">overall cost savings</div>
+                </div>
+                <div style="background: #0d1117; border: 1px solid #21262d; border-radius: 8px; padding: 16px; width: 180px;">
+                    <div style="color: #58a6ff; font-size: 2rem; font-weight: 700; margin-bottom: 4px;">3</div>
+                    <div style="color: #8b949e; font-size: 0.8rem;">lessons recalled on PR #5</div>
+                </div>
+            </div>
+            <div style="color: #8b949e; font-size: 0.85rem;">Click ▶ Start Review to begin</div>
+            <div style="color: #484f58; font-size: 0.75rem; margin-top: 8px;">or press Space to begin</div>
+        </div>
+
+        <div id="pr-info-container"></div>
+        <div id="chunk-feed"></div>
+        <div id="final-dashboard" style="display: none;">
+            <h2 style="margin-top:0; color:#e6edf3; font-weight:600; display:flex; align-items:center; gap:8px;">
+                <span class="text-gold">🏆</span> Demo Complete
+            </h2>
+            <div class="hero-stats">
+                <div class="hero-card" id="hero-card-green" style="border-color: rgba(63,185,80,0.3);">
+                    <div class="hero-val text-green">~5.4%</div>
+                    <div class="hero-label">Overall Cost Savings</div>
+                </div>
+                <div class="hero-card" id="hero-card-blue" style="border-color: rgba(88,166,255,0.3);">
+                    <div class="hero-val text-blue">3</div>
+                    <div class="hero-label">Lessons Recalled on PR #6724</div>
+                </div>
+            </div>
+            <table class="routing-table">
+                <thead>
+                    <tr>
+                        <th>PR #</th>
+                        <th>Models Assigned</th>
+                        <th style="text-align:right;">Actual Cost</th>
+                        <th style="text-align:right;">Baseline</th>
+                    </tr>
+                </thead>
+                <tbody id="routing-tbody">
+                    <!-- Populated by JS -->
+                </tbody>
+            </table>
+        </div>
+    </div>
+
+    <!-- RIGHT PANEL: Memory Bank -->
+    <div class="right-panel">
+        <div class="memory-header">
+            <h3 class="memory-title">🧠 Hindsight Memory Bank</h3>
+            <span class="memory-counter" id="lesson-counter">0 lessons stored</span>
+        </div>
+        <div class="memory-progress">
+            <div class="memory-progress-bar" id="memory-progress-bar"></div>
+        </div>
+        
+        <div id="memory-cards-grid">
+            <div class="empty-memory" id="empty-memory">No lessons yet &mdash; start the review</div>
+        </div>
+
+        <div class="memory-stats">
+            <span>Sessions: 5</span>
+            <span id="stat-total-lessons">Total lessons: 0</span>
+            <span id="stat-recalled-times">Recalled: 0 times</span>
+        </div>
+    </div>
+</div>
+
+<footer class="footer-bar">
+    Built for Hindsight &times; cascadeflow Hackathon
+</footer>
+
+<script>
+// --- DATA DEFINITION ---
+const DEMO_DATA = [
+  {
+    id: "6655",
+    title: "TLS settings used to select connection pool",
+    desc: "Fundamentally changes how connection pools handle TLS settings",
+    type: "IMPROVEMENT", typeColor: "IMPROVEMENT",
+    chunks: [
+      { file: "src/requests/adapters.py", diff: "@@ -49,6 +49,7 @@\n class HTTPAdapter(BaseAdapter):\n+    def get_connection(self, url, proxies=None):\n         pass", model: "llama-3.3-70b-versatile", risk: "HIGH RISK", riskClass: "HIGH", cost: 0.000543 },
+      { file: "tests/test_requests.py", diff: "@@ -112,2 +112,3 @@\n def test_tls_settings():\n+    assert r.status_code == 200", model: "llama-3.1-8b-instant", risk: "LOW RISK", riskClass: "LOW", cost: 0.000214 }
+    ],
+    totalCost: 0.000971, baseline: 0.000906,
+    recalledLessons: [],
+    lessons: ["The user simplified complex logic in src/requests/adapters.py to improve code efficiency and maintainability."]
+  },
+  {
+    id: "6667",
+    title: "Global SSLContext reuse for verify=True",
+    desc: "Iterating on sensitive SSL context logic for re-use",
+    type: "IMPROVEMENT", typeColor: "IMPROVEMENT",
+    chunks: [
+      { file: "src/requests/adapters.py", diff: "@@ -210,4 +210,5 @@\n-    ctx = ssl.create_default_context()\n+    if verify:\n+        ctx = getattr(self, 'ssl_context', None)", model: "llama-3.3-70b-versatile", risk: "HIGH RISK", riskClass: "HIGH", cost: 0.000543 }
+    ],
+    totalCost: 0.000579, baseline: 0.000557,
+    recalledLessons: [],
+    lessons: ["Optimized src/requests/adapters.py by preloading SSL contexts, removing unnecessary checks, and simplifying complex logic."]
+  },
+  {
+    id: "6710",
+    title: "Rename _get_connection to get_connection_with_tls_context",
+    desc: "Refactor connection logic with TLS context",
+    type: "IMPROVEMENT", typeColor: "IMPROVEMENT",
+    chunks: [
+      { file: "src/requests/adapters.py", diff: "@@ -314,2 +314,2 @@\n-    def _get_connection(self, url):\n+    def get_connection_with_tls_context(self, url):", model: "llama-3.3-70b-versatile", risk: "HIGH RISK", riskClass: "HIGH", cost: 0.000615 }
+    ],
+    totalCost: 0.000646, baseline: 0.000624,
+    recalledLessons: [],
+    lessons: ["Simplify complex logic in src/requests/adapters.py to improve performance and maintainability."]
+  },
+  {
+    id: "6716",
+    title: "Fix custom SSLContext support broken in subclasses",
+    desc: "Fix custom SSLContext regression bug",
+    type: "BUGFIX", typeColor: "BUGFIX",
+    chunks: [
+      { file: "src/requests/adapters.py (Chunk 1)", diff: "@@ -401,3 +401,4 @@\n         if not getattr(self, 'ssl_context', None):\n+            self.ssl_context = ssl.create_default_context()", model: "llama-3.1-8b-instant", risk: "LOW RISK", riskClass: "LOW", cost: 0.000262 },
+      { file: "src/requests/adapters.py (Chunk 2)", diff: "@@ -512,2 +512,2 @@\n-        conn = self._get_connection(url)\n+        conn = self.get_connection_with_tls_context(url)", model: "llama-3.3-70b-versatile", risk: "HIGH RISK", riskClass: "HIGH", cost: 0.000965 }
+    ],
+    totalCost: 0.001273, baseline: 0.001223,
+    recalledLessons: [
+      "The code in src/requests/adapters.py requires simplification of complex logic to improve performance. | To improve performance",
+      "The file src/requests/adapters.py was optimized by preloading SSL contexts with default CA certificates and removing unnecessary checks, and further requires simplification of complex logic to improve performance.",
+      "Optimizing performance in src/requests/adapters.py by preloading SSL contexts with default CA certificates and removing unnecessary checks. | When: 2026-06-27 | Involving: user | To improve performance"
+    ],
+    lessons: ["HTTPAdapter subclasses must preserve custom SSL context logic."]
+  },
+  {
+    id: "6724",
+    title: "Fix crash when Python is built without the ssl module",
+    desc: "Low-risk import guard for ssl",
+    type: "BUGFIX", typeColor: "BUGFIX",
+    chunks: [
+      { file: "src/requests/adapters.py", diff: "@@ -12,2 +12,5 @@\n try:\n     import ssl\n+except ImportError:\n+    ssl = None", model: "llama-3.1-8b-instant", risk: "LOW RISK", riskClass: "LOW", cost: 0.000037 }
+    ],
+    totalCost: 0.000068, baseline: 0.000430,
+    recalledLessons: [
+      "Optimized src/requests/adapters.py by preloading SSL contexts with default CA certificates, removing unnecessary checks, and simplifying complex logic. | When: 2026-06-27 | Involving: user | To improve performance.",
+      "The user optimized src/requests/adapters.py by preloading SSL contexts with default CA certificates, removing unnecessary checks, and simplifying complex logic to improve performance.",
+      "Simplify complex logic in src/requests/adapters.py to improve performance. | When: 2026-06-27 | Involving: user | Improve performance"
+    ],
+    lessons: ["Always wrap optional standard library module imports in try-except ImportError blocks."]
+  }
+];
+
+const TIMING = {
+  stepTransition: 300,
+  cardSlideIn: 400,
+  chunkShimmer: 800,
+  chunkResolve: 300,
+  recallHold: 2000,
+  glowPulse: 1500,
+  prCompleteBanner: 1500,
+  lessonCardIn: 400,
+  betweenPRPause: 1000,
+};
+
+// --- GLOBAL STATE ---
+let isRunning = false;
+let currentSpent = 0;
+let currentRouted = 0;
+let currentEscalated = 0;
+let storedLessons = [];
+let recallCount = 0;
+let maxLessons = DEMO_DATA.reduce((acc, pr) => acc + pr.lessons.length, 0);
+
+// --- UTILS ---
+const sleep = ms => new Promise(res => setTimeout(res, ms));
+const formatMoney = num => `$${num.toFixed(6)}`;
+function animateValue(obj, start, end, duration) {
+    let startTimestamp = null;
+    const step = (timestamp) => {
+        if (!startTimestamp) startTimestamp = timestamp;
+        const progress = Math.min((timestamp - startTimestamp) / duration, 1);
+        obj.innerHTML = formatMoney(start + progress * (end - start));
+        if (progress < 1) {
+            window.requestAnimationFrame(step);
+        }
+    };
+    window.requestAnimationFrame(step);
+}
+function formatDiff(diffText) {
+    return diffText.split('\n').map(line => {
+        if (line.startsWith('+')) return `<span class="diff-add">${line}</span>`;
+        if (line.startsWith('-')) return `<span class="diff-sub">${line}</span>`;
+        return line;
+    }).join('\n');
+}
+
+// --- INIT UI ---
+function initStepper() {
+    const stepper = document.getElementById('stepper');
+    stepper.innerHTML = DEMO_DATA.map((pr, i) => `
+        <div class="step" id="step-${i}">
+            <div class="step-circle">${i+1}</div>
+            <span class="text-mono">PR #${pr.id}</span>
+        </div>
+        ${i < DEMO_DATA.length - 1 ? '<div class="step-arrow">&rarr;</div>' : ''}
+    `).join('');
+}
+initStepper();
+
+// --- ENGINE ---
+async function startSimulation() {
+    if (isRunning) return;
+    isRunning = true;
+    const btn = document.getElementById('btn-action');
+    btn.innerHTML = '⏸ Running...';
+    btn.style.background = '#21262d';
+    btn.style.borderColor = '#30363d';
+    btn.disabled = true;
+
+    document.getElementById('empty-memory').style.display = 'none';
+    document.getElementById('idle-state-card').style.display = 'none';
+
+    for (let i = 0; i < DEMO_DATA.length; i++) {
+        const pr = DEMO_DATA[i];
+        
+        // Step 1: Activate stepper
+        if (i > 0) {
+            document.getElementById(`step-${i-1}`).classList.remove('active');
+            document.getElementById(`step-${i-1}`).classList.add('completed');
+            document.getElementById(`step-${i-1}`).querySelector('.step-circle').innerHTML = '✓';
+        }
+        document.getElementById(`step-${i}`).classList.add('active');
+        document.getElementById(`step-${i}`).scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'center' });
+        await sleep(TIMING.stepTransition);
+
+        // Step 2: PR Info Card
+        const prInfo = document.getElementById('pr-info-container');
+        prInfo.innerHTML = `
+            <div class="pr-card" id="pr-card-${i}">
+                <div class="pr-card-header">
+                    <h3 class="pr-title">PR #${pr.id} &mdash; ${pr.title}</h3>
+                    <span class="badge badge-${pr.typeColor}">${pr.type}</span>
+                </div>
+                <p class="pr-desc">${pr.desc}</p>
+            </div>
+        `;
+        // Trigger reflow
+        void prInfo.offsetWidth;
+        document.getElementById(`pr-card-${i}`).classList.add('visible');
+        await sleep(TIMING.cardSlideIn);
+
+        const feed = document.getElementById('chunk-feed');
+        feed.innerHTML = '';
+
+        // Step 3: Recall Alert
+        if (pr.recalledLessons.length > 0) {
+            feed.innerHTML += `
+                <div class="recall-alert" id="recall-${i}">
+                    <div class="recall-title">🧠 HINDSIGHT RECALL &mdash; ${pr.recalledLessons.length} lessons retrieved</div>
+                    <div style="font-size:0.8rem; color:#8b949e; margin-bottom:8px;">Injecting prior knowledge into review context...</div>
+                    <ul class="recall-list">
+                        ${pr.recalledLessons.map(l => `<li>${l}</li>`).join('')}
+                    </ul>
+                </div>
+            `;
+            void feed.offsetWidth;
+            document.getElementById(`recall-${i}`).classList.add('visible');
+            
+            // Trigger Glow in Right Panel
+            const memoryGrid = document.getElementById('memory-cards-grid');
+            const allCards = memoryGrid.querySelectorAll('.lesson-card');
+            allCards.forEach(card => {
+                const txt = card.querySelector('.lesson-body').innerText;
+                if (pr.recalledLessons.includes(txt)) {
+                    card.classList.add('recalled-glow', 'recalled');
+                    // Remove glow after animation completes but keep recalled badge
+                    setTimeout(() => card.classList.remove('recalled-glow'), TIMING.glowPulse);
+                }
+            });
+            recallCount += pr.recalledLessons.length;
+            document.getElementById('stat-recalled-times').innerText = `Recalled: ${recallCount} times`;
+
+            await sleep(TIMING.recallHold);
+        }
+
+        // Step 4: Chunks
+        for (let j = 0; j < pr.chunks.length; j++) {
+            const chunk = pr.chunks[j];
+            const chunkId = `chunk-${i}-${j}`;
+            
+            feed.innerHTML += `
+                <div class="chunk-card" id="${chunkId}">
+                    <div class="chunk-header">
+                        <span class="text-mono">📄 ${chunk.file}</span>
+                    </div>
+                    <div class="chunk-diff shimmer" id="${chunkId}-diff" style="height: 60px;"></div>
+                    <div class="chunk-footer" id="${chunkId}-footer" style="display:none;">
+                        <span class="model-badge model-${chunk.riskClass}">
+                            ${chunk.riskClass === 'LOW' ? '⚡' : '🔺'} ${chunk.model} &mdash; ${chunk.risk}
+                        </span>
+                        <span class="text-mono text-dim">${formatMoney(chunk.cost)}</span>
+                    </div>
+                </div>
+            `;
+            void feed.offsetWidth;
+            const el = document.getElementById(chunkId);
+            el.classList.add('visible');
+            el.scrollIntoView({ behavior: 'smooth', block: 'end' });
+            
+            await sleep(TIMING.chunkShimmer);
+            
+            // Resolve
+            document.getElementById(`${chunkId}-diff`).classList.remove('shimmer');
+            document.getElementById(`${chunkId}-diff`).style.height = 'auto';
+            document.getElementById(`${chunkId}-diff`).innerHTML = formatDiff(chunk.diff);
+            document.getElementById(`${chunkId}-footer`).style.display = 'flex';
+            
+            // Update live stats
+            const prevSpent = currentSpent;
+            currentSpent += chunk.cost;
+            animateValue(document.getElementById('stat-cost'), prevSpent, currentSpent, 300);
+            
+            if (chunk.riskClass === 'LOW') currentRouted++;
+            else currentEscalated++;
+            
+            document.getElementById('stat-routed').innerText = currentRouted;
+            document.getElementById('stat-escalated').innerText = currentEscalated;
+            
+            await sleep(TIMING.chunkResolve + 200);
+        }
+
+        // Cost fix for precision loss
+        animateValue(document.getElementById('stat-cost'), currentSpent, currentSpent + (pr.totalCost - pr.chunks.reduce((s,c)=>s+c.cost,0)), 100);
+        currentSpent = currentSpent + (pr.totalCost - pr.chunks.reduce((s,c)=>s+c.cost,0));
+
+        // Step 5: Complete Banner
+        feed.innerHTML += `
+            <div class="pr-complete-banner" id="banner-${i}">
+                ✅ PR #${pr.id} Review Complete &mdash; ${formatMoney(pr.totalCost)} spent &mdash; saved to Hindsight memory
+            </div>
+        `;
+        void feed.offsetWidth;
+        const banner = document.getElementById(`banner-${i}`);
+        banner.classList.add('visible');
+        banner.scrollIntoView({ behavior: 'smooth', block: 'end' });
+        await sleep(TIMING.prCompleteBanner);
+
+        // Step 6: Memory Cards in Right Panel
+        const memoryGrid = document.getElementById('memory-cards-grid');
+        for (const lesson of pr.lessons) {
+            storedLessons.push({ text: lesson, pr: pr.id });
+            const cardHtml = `
+                <div class="lesson-card" id="lesson-${storedLessons.length}">
+                    <span class="recalled-badge">💡 RECALLED</span>
+                    <div class="lesson-tag">PR #${pr.id}</div>
+                    <div class="lesson-body">${lesson}</div>
+                </div>
+            `;
+            memoryGrid.insertAdjacentHTML('afterbegin', cardHtml);
+            void memoryGrid.offsetWidth;
+            document.getElementById(`lesson-${storedLessons.length}`).classList.add('visible');
+            
+            // Update stats
+            document.getElementById('lesson-counter').innerText = `${storedLessons.length} lessons stored`;
+            document.getElementById('stat-total-lessons').innerText = `Total lessons: ${storedLessons.length}`;
+            document.getElementById('memory-progress-bar').style.width = `${(storedLessons.length / maxLessons) * 100}%`;
+            
+            await sleep(TIMING.lessonCardIn);
+        }
+
+        await sleep(TIMING.betweenPRPause);
+    }
+
+    // FINAL STATE
+    document.getElementById(`step-${DEMO_DATA.length-1}`).classList.remove('active');
+    document.getElementById(`step-${DEMO_DATA.length-1}`).classList.add('completed');
+    document.getElementById(`step-${DEMO_DATA.length-1}`).querySelector('.step-circle').innerHTML = '✓';
+    
+    document.getElementById('pr-info-container').style.display = 'none';
+    document.getElementById('chunk-feed').style.display = 'none';
+    
+    // Populate Routing Table
+    const tbody = document.getElementById('routing-tbody');
+    const maxCost = Math.max(...DEMO_DATA.map(pr => Math.max(pr.totalCost, pr.baseline)));
+    
+    tbody.innerHTML = DEMO_DATA.map(pr => {
+        let actualColor = pr.totalCost < pr.baseline ? '#3fb950' : (pr.totalCost > pr.baseline ? '#f85149' : '#8b949e');
+        let actualWidth = Math.max((pr.totalCost / maxCost) * 100, 1);
+        let baselineWidth = Math.max((pr.baseline / maxCost) * 100, 1);
+        
+        return `
+        <tr>
+            <td class="text-mono" style="width: 10%;">#${pr.id}</td>
+            <td class="text-mono text-secondary" style="width: 30%;">${pr.chunks.map(c => c.model.split('-')[1] || c.model).join(', ')}</td>
+            <td style="width: 60%; padding-right: 16px;" colspan="2">
+                <div style="display: flex; flex-direction: column; gap: 6px; padding: 4px 0;">
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="height: 8px; border-radius: 4px; background: ${actualColor}; width: ${actualWidth}%; min-width: 4px;"></div>
+                        <span class="text-mono" style="color: ${actualColor}; font-size: 0.75rem;">${formatMoney(pr.totalCost)}</span>
+                    </div>
+                    <div style="display: flex; align-items: center; gap: 12px;">
+                        <div style="height: 8px; border-radius: 4px; background: #484f58; width: ${baselineWidth}%; min-width: 4px;"></div>
+                        <span class="text-mono text-dim" style="font-size: 0.75rem;">${formatMoney(pr.baseline)}</span>
+                    </div>
+                </div>
+            </td>
+        </tr>
+        `;
+    }).join('');
+    
+    document.getElementById('final-dashboard').style.display = 'block';
+    
+    // Add tooltip to Demo Complete hero card
+    document.getElementById('hero-card-green').innerHTML = `
+        <div class="hero-val text-green" style="display: flex; justify-content: center; align-items: center;">
+            ~5.4%
+        </div>
+        <div class="hero-label">Overall Cost Savings</div>
+    `;
+
+    document.getElementById('hero-card-green').classList.add('pulse-active');
+    document.getElementById('hero-card-blue').classList.add('pulse-active-blue');
+
+    btn.innerHTML = '↺ Reset';
+    btn.style.background = '#238636';
+    btn.style.borderColor = 'rgba(240, 246, 252, 0.1)';
+    btn.disabled = false;
+    btn.onclick = () => location.reload();
+}
+
+// --- KEYBOARD SHORTCUT ---
+document.addEventListener('keydown', (e) => {
+    if (e.code === 'Space') {
+        // Only trigger if not targeting an input, though we don't have inputs here
+        if (e.target.tagName !== 'INPUT' && e.target.tagName !== 'TEXTAREA') {
+            e.preventDefault();
+            const btn = document.getElementById('btn-action');
+            if (!btn.disabled) {
+                btn.click();
+            }
+        }
+    }
+});
+</script>
+</body>
+</html>
